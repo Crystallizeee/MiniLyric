@@ -5,6 +5,7 @@ from __future__ import annotations
 import colorsys
 import ctypes
 import json
+import os
 import sys
 import threading
 from pathlib import Path
@@ -42,7 +43,110 @@ from lyrics_service import LyricsService  # noqa: E402
 from win_media import WinMediaWatcher  # noqa: E402
 
 CONFIG_PATH = Path.home() / ".config" / "minilyric-desktop" / "config.json"
+GENIUS_KEY_PATH = Path.home() / ".config" / "minilyric-desktop" / "genius.key"
+GROQ_KEY_PATH = Path.home() / ".config" / "minilyric-desktop" / "groq.key"
 ACCENTS = {"lime": "#C8FF2E", "pink": "#FF7AC6", "blue": "#7AD7FF"}
+
+try:
+    import bundled_keys as _BUNDLED_KEYS  # generated optionally at build time
+except ImportError:
+    _BUNDLED_KEYS = None
+
+
+def _get_api_key(env_name: str, file_path: Path, bundled_attr: str) -> str:
+    val = (os.environ.get(env_name) or "").strip() if "os" in globals() else ""
+    if val:
+        return val
+    try:
+        if file_path.exists():
+            val = file_path.read_text(encoding="utf-8").strip()
+            if val:
+                return val
+    except Exception:
+        pass
+    if _BUNDLED_KEYS is not None:
+        return str(getattr(_BUNDLED_KEYS, bundled_attr, "") or "").strip()
+    return ""
+
+
+def _fetch_genius_lyrics(query: str) -> Optional[str]:
+    token = _get_api_key("GENIUS_ACCESS_TOKEN", GENIUS_KEY_PATH, "GENIUS_ACCESS_TOKEN")
+    if not token or not query.strip():
+        return None
+    try:
+        import html
+        import re
+        import requests
+
+        r = requests.get(
+            "https://api.genius.com/search",
+            params={"q": query.strip()},
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=10,
+        )
+        if r.status_code != 200:
+            return None
+        hits = (r.json().get("response") or {}).get("hits") or []
+        if not hits:
+            return None
+        song_url = (hits[0].get("result") or {}).get("url") or ""
+        if not song_url:
+            return None
+        page = requests.get(
+            song_url,
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+            timeout=12,
+        )
+        if page.status_code != 200:
+            return None
+        blocks = re.findall(r'<div[^>]*data-lyrics-container="true"[^>]*>(.*?)</div>', page.text, re.S)
+        lines: List[str] = []
+        for blk in blocks:
+            txt = re.sub(r"<br\s*/?>", "\n", blk, flags=re.I)
+            txt = re.sub(r"<[^>]+>", "", txt)
+            txt = html.unescape(txt)
+            for ln in txt.splitlines():
+                ln = ln.strip()
+                if ln and not (ln.startswith("[") and ln.endswith("]")):
+                    lines.append(ln)
+        return "\n".join(lines) if lines else None
+    except Exception:
+        return None
+
+
+def _smart_clean_title_groq(raw_title: str, raw_artist: str = "") -> Optional[Dict[str, str]]:
+    api_key = _get_api_key("GROQ_API_KEY", GROQ_KEY_PATH, "GROQ_API_KEY")
+    if not api_key or not raw_title.strip():
+        return None
+    try:
+        import requests
+
+        r = requests.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={
+                "model": "llama-3.1-8b-instant",
+                "temperature": 0,
+                "max_tokens": 80,
+                "response_format": {"type": "json_object"},
+                "messages": [{
+                    "role": "user",
+                    "content": (
+                        f"Extract clean song artist and title.\nRaw title: {raw_title}\n"
+                        f"Raw artist: {raw_artist}\nReturn JSON: {{\"artist\": \"...\", \"title\": \"...\"}}"
+                    ),
+                }],
+            },
+            timeout=8,
+        )
+        if r.status_code != 200:
+            return None
+        parsed = json.loads(r.json()["choices"][0]["message"]["content"])
+        title = str(parsed.get("title") or "").strip()
+        artist = str(parsed.get("artist") or "").strip()
+        return {"artist": artist, "title": title} if title else None
+    except Exception:
+        return None
 
 
 def _extract_cover_accent(art_path: str) -> Optional[str]:
@@ -389,6 +493,18 @@ class MiniLyricWindow(QWidget):
 
                 def worker() -> None:
                     res = self.lyrics_service.fetch_lyrics(info, duration)
+                    if not res.get("found"):
+                        cleaned = _smart_clean_title_groq(raw_title, raw_artist)
+                        if cleaned:
+                            smart_info = sanitize_track_info(cleaned["title"], cleaned["artist"])
+                            smart_res = self.lyrics_service.fetch_lyrics(smart_info, duration)
+                            if smart_res.get("found"):
+                                res = smart_res
+                    if not res.get("found"):
+                        q = info.get("combined_query") or info.get("title") or raw_title
+                        genius_plain = _fetch_genius_lyrics(q)
+                        if genius_plain:
+                            res = {"ok": True, "found": True, "source": "genius", "data": {"syncedLyrics": "", "plainLyrics": genius_plain}}
                     self.signals.done.emit(seq, res)
 
                 threading.Thread(target=worker, daemon=True).start()
@@ -416,6 +532,7 @@ class MiniLyricWindow(QWidget):
             return
         data = res.get("data") or {}
         synced = (data.get("syncedLyrics") or "").strip()
+        plain = (data.get("plainLyrics") or "").strip()
         if synced:
             parsed = parse_lrc(synced)
             if parsed["is_synced"]:
@@ -427,6 +544,15 @@ class MiniLyricWindow(QWidget):
                 self.active_lbl.setText(romanize_hangul(self._parsed_lines[0]["text"]) or "♪")
                 self.next_lbl.setText(romanize_hangul(self._parsed_lines[1]["text"]) if len(self._parsed_lines) > 1 else "")
                 return
+        if plain:
+            lines = [romanize_hangul(ln.strip()) for ln in plain.splitlines() if ln.strip()]
+            self._parsed_lines = []
+            self._is_synced = False
+            src = "Genius" if res.get("source") == "genius" else "Plain"
+            self.status_lbl.setText(f"• {src}")
+            self.active_lbl.setText(lines[0] if lines else "No lyrics")
+            self.next_lbl.setText(lines[1] if len(lines) > 1 else "")
+            return
         self._parsed_lines = []
         self._is_synced = False
         self.status_lbl.setText("• Not found" if not res.get("found") else "• Plain")

@@ -16,6 +16,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt pyinstaller
+      - name: Inject optional build-time API keys from GitHub Secrets
+        shell: pwsh
+        env:
+          GENIUS_ACCESS_TOKEN: ${{ secrets.GENIUS_ACCESS_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          $content = "GENIUS_ACCESS_TOKEN = `"$($env:GENIUS_ACCESS_TOKEN)`"`nGROQ_API_KEY = `"$($env:GROQ_API_KEY)`"`n"
+          Set-Content -Path "bundled_keys.py" -Value $content -Encoding UTF8
       - run: pyinstaller --onefile --noconsole --name MiniLyric --collect-all winrt --add-data "..\desktop\lrc_parser.py;." --add-data "..\desktop\lyrics_service.py;." app.py
       - uses: actions/upload-artifact@v4
         with:

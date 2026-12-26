@@ -3,4 +3,5 @@ __pycache__/
 *.zip
 *.key
 .env
+bundled_keys.py
 Redesign widget lirik Gen Z*
