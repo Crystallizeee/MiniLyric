@@ -410,17 +410,21 @@ class MiniLyricWindow(QWidget):
 
     def _set_click_through(self, enabled: bool) -> None:
         self._click_through = enabled
+        self.setWindowFlag(Qt.WindowType.WindowTransparentForInput, enabled)
+        self.show()
         if sys.platform == "win32":
             hwnd = int(self.winId())
             GWL_EXSTYLE = -20
             WS_EX_LAYERED = 0x00080000
             WS_EX_TRANSPARENT = 0x00000020
+            SWP_FLAGS = 0x0001 | 0x0002 | 0x0004 | 0x0020  # NOSIZE | NOMOVE | NOZORDER | FRAMECHANGED
             style = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
             if enabled:
                 style |= WS_EX_LAYERED | WS_EX_TRANSPARENT
             else:
                 style &= ~WS_EX_TRANSPARENT
             ctypes.windll.user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style)
+            ctypes.windll.user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, SWP_FLAGS)
         self._apply_style()
 
     def _set_accent(self, name: str) -> None:
