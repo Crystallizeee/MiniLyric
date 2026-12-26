@@ -21,6 +21,13 @@ class WinMediaWatcher:
         self._last_raw_pos: float = 0.0
         self._last_status: str = "Stopped"
         self._art_sig: Optional[str] = None
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+
+    def _run_coro(self, coro):
+        if self._loop is None or self._loop.is_closed():
+            self._loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(self._loop)
+        return self._loop.run_until_complete(coro)
 
     async def _poll_async(self) -> Optional[Dict[str, Any]]:
         from winrt.windows.media.control import (
@@ -81,7 +88,7 @@ class WinMediaWatcher:
 
     def poll(self) -> Optional[Dict[str, Any]]:
         try:
-            snap = asyncio.run(self._poll_async())
+            snap = self._run_coro(self._poll_async())
         except Exception:
             return None
         if not snap:
@@ -138,12 +145,12 @@ class WinMediaWatcher:
 
     def pause(self) -> bool:
         try:
-            return asyncio.run(self._control_async("pause"))
+            return self._run_coro(self._control_async("pause"))
         except Exception:
             return False
 
     def play(self) -> bool:
         try:
-            return asyncio.run(self._control_async("play"))
+            return self._run_coro(self._control_async("play"))
         except Exception:
             return False

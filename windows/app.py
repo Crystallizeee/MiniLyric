@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -197,6 +198,7 @@ def _rounded_pixmap(path: str, size: int = 36, radius: int = 9) -> Optional[QPix
 
 class _FetcherSignals(QObject):
     done = Signal(int, dict)
+    polled = Signal(object)
 
 
 class MiniLyricWindow(QWidget):
@@ -208,6 +210,7 @@ class MiniLyricWindow(QWidget):
         self.lyrics_service = LyricsService()
         self.signals = _FetcherSignals()
         self.signals.done.connect(self._on_lyrics_fetched)
+        self.signals.polled.connect(self._on_poll_snap)
 
         self.config = self._load_config()
         self._cover_accent: Optional[str] = None
@@ -233,9 +236,9 @@ class MiniLyricWindow(QWidget):
         self._apply_style()
         self._setup_tray()
 
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self._on_poll_tick)
-        self._timer.start(150)
+        self._stopping = False
+        self._poll_thread = threading.Thread(target=self._poll_loop, daemon=True)
+        self._poll_thread.start()
 
     def _load_config(self) -> Dict[str, Any]:
         cfg: Dict[str, Any] = {"width": 460, "height": 210, "accent": "auto", "offset": 0.0, "font_size": 15}
@@ -434,10 +437,8 @@ class MiniLyricWindow(QWidget):
         self._save_config()
 
     def _on_play_pause(self) -> None:
-        if self.play_btn.text() == "⏸":
-            self.watcher.pause()
-        else:
-            self.watcher.play()
+        action = self.watcher.pause if self.play_btn.text() == "⏸" else self.watcher.play
+        threading.Thread(target=action, daemon=True).start()
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton and not self._click_through:
@@ -455,8 +456,14 @@ class MiniLyricWindow(QWidget):
         s = max(0, int(round(sec)))
         return f"{s // 60}:{s % 60:02d}"
 
-    def _on_poll_tick(self) -> None:
-        snap = self.watcher.poll()
+    def _poll_loop(self) -> None:
+        while not self._stopping:
+            snap = self.watcher.poll()
+            if snap is not None:
+                self.signals.polled.emit(snap)
+            time.sleep(0.2)
+
+    def _on_poll_snap(self, snap: Optional[Dict[str, Any]]) -> None:
         if not snap:
             return
         raw_title = snap["title"]
