@@ -1,0 +1,471 @@
+:host {
+  all: initial;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  color: #f1f5f9;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.ml-overlay {
+  position: fixed;
+  z-index: 2147483647;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  box-shadow: none;
+  color: #f1f5f9;
+  overflow: hidden;
+  user-select: none;
+  min-width: 260px;
+  min-height: 180px;
+  transition:
+    background 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    backdrop-filter 0.22s ease,
+    -webkit-backdrop-filter 0.22s ease;
+}
+
+.ml-overlay:hover,
+.ml-overlay.ml-panel-open,
+.ml-overlay.ml-dragging,
+.ml-overlay.minimized {
+  background: rgba(15, 18, 28, var(--ml-opacity, 0.88));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+}
+
+.ml-overlay.hidden {
+  display: none !important;
+}
+
+.ml-overlay.minimized {
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+.ml-overlay.minimized .ml-panel,
+.ml-overlay.minimized .ml-body,
+.ml-overlay.minimized .ml-footer,
+.ml-overlay.minimized .ml-resize-handle {
+  display: none !important;
+}
+
+.ml-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  cursor: grab;
+  flex-shrink: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+
+.ml-overlay:hover .ml-header,
+.ml-overlay.ml-panel-open .ml-header,
+.ml-overlay.ml-dragging .ml-header,
+.ml-overlay.minimized .ml-header {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.ml-header:active {
+  cursor: grabbing;
+}
+
+.ml-track-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.ml-track-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ml-track-artist {
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ml-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ml-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ml-icon-btn:hover,
+.ml-icon-btn.active {
+  background: rgba(139, 92, 246, 0.25);
+  color: #ffffff;
+}
+
+.ml-panel {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: rgba(9, 11, 18, 0.72);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  max-height: 220px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+.ml-panel.open {
+  display: flex;
+}
+
+.ml-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ml-input,
+.ml-textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+}
+
+.ml-input:focus,
+.ml-textarea:focus {
+  border-color: #8b5cf6;
+}
+
+.ml-textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.ml-btn {
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.ml-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ml-btn-primary {
+  background: #7c3aed;
+  border-color: #8b5cf6;
+  color: #ffffff;
+}
+
+.ml-btn-primary:hover {
+  background: #6d28d9;
+}
+
+.ml-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ml-search-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+  text-align: left;
+  border: 1px solid transparent;
+  color: #f1f5f9;
+}
+
+.ml-search-item:hover {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: rgba(139, 92, 246, 0.4);
+}
+
+.ml-search-item-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.ml-search-item-title {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ml-search-item-sub {
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ml-badge {
+  font-size: 10px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+  flex-shrink: 0;
+}
+
+.ml-badge.plain {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+}
+
+.ml-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.ml-setting-row input[type="range"] {
+  flex: 1;
+  accent-color: #8b5cf6;
+  cursor: pointer;
+}
+
+.ml-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scroll-behavior: smooth;
+  user-select: text;
+  scrollbar-color: transparent transparent;
+}
+
+.ml-overlay:hover .ml-body,
+.ml-overlay.ml-panel-open .ml-body,
+.ml-overlay.ml-dragging .ml-body {
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+.ml-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.ml-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ml-body::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 3px;
+  transition: background 0.22s ease;
+}
+
+.ml-overlay:hover .ml-body::-webkit-scrollbar-thumb,
+.ml-overlay.ml-panel-open .ml-body::-webkit-scrollbar-thumb,
+.ml-overlay.ml-dragging .ml-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.ml-line {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: var(--ml-font-size, 15px);
+  line-height: 1.45;
+  color: rgba(226, 232, 240, 0.65);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.8), 0 0 16px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+  text-align: center;
+}
+
+.ml-line:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(248, 250, 252, 0.85);
+}
+
+.ml-line.past {
+  color: rgba(148, 163, 184, 0.45);
+}
+
+.ml-line.active {
+  color: #ffffff;
+  font-weight: 700;
+  background: rgba(124, 58, 237, 0.22);
+  transform: scale(1.02);
+}
+
+.ml-line.instrumental {
+  font-style: italic;
+  opacity: 0.65;
+}
+
+.ml-plain {
+  font-size: var(--ml-font-size, 15px);
+  line-height: 1.6;
+  color: #e2e8f0;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.8), 0 0 16px rgba(0, 0, 0, 0.55);
+  white-space: pre-wrap;
+  text-align: center;
+  padding: 4px 6px;
+}
+
+.ml-status-box {
+  margin: auto;
+  text-align: center;
+  color: #cbd5e1;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.8);
+  font-size: 13px;
+  padding: 16px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.ml-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 16px 6px 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  color: #94a3b8;
+  flex-shrink: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+
+.ml-overlay:hover .ml-footer,
+.ml-overlay.ml-panel-open .ml-footer,
+.ml-overlay.ml-dragging .ml-footer {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.ml-offset-controls {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ml-offset-btn {
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.ml-offset-btn:hover {
+  background: rgba(139, 92, 246, 0.25);
+  color: #ffffff;
+}
+
+.ml-offset-val {
+  min-width: 38px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: #e2e8f0;
+}
+
+.ml-source-label {
+  font-size: 10px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ml-resize-handle {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  background: linear-gradient(135deg, transparent 50%, rgba(203, 213, 225, 0.7) 50%);
+  border-bottom-right-radius: 10px;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+
+.ml-overlay:hover .ml-resize-handle,
+.ml-overlay.ml-panel-open .ml-resize-handle,
+.ml-overlay.ml-dragging .ml-resize-handle {
+  opacity: 0.55;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.ml-overlay .ml-resize-handle:hover {
+  opacity: 1;
+}
